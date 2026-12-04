@@ -146,7 +146,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     .then(parsed=>{
       if(parsed && parsed.length){
         events.length=0;
-        parsed.forEach(ev=>events.push(ev));
+        parsed.forEach(ev=>{if(ev.cat==='패키지'&&/패키지2종\d*$/.test((ev.name||'').trim()))ev.cat='이벤트 패키지';events.push(ev)});
         parsed.forEach(ev=>activeCats.add(ev.cat));
         legend.innerHTML=Object.entries(catMap).map(([k,v])=>`<div class="chip" data-cat="${k}"><span class="dot" style="background:${v.color}"></span>${k}</div>`).join('')+STAGE_NOTE;
         render();
@@ -219,17 +219,27 @@ function renderTimeline(){
     // 종료일도 하루 전체 운영으로 포함하므로, 다음 일정 시작일이 이전 종료일보다
     // 늦을 때만 같은 행에 배치한다. 같은 날짜 경계는 실제로 하루가 겹친다.
     const lanes=[];
-    // '…팩' 상품(할로윈 잼 팩, 토끼요괴팩, 빙고팩 등)과 '…패키지2종'(설녀 패키지2종)은 패키지 3번째 행부터 배치한다.
-    const isPack=e=>e.cat==='패키지'&&/팩\d*$|패키지2종\d*$/.test((e.name||'').trim());
+    // '…팩' 상품(할로윈 잼 팩, 토끼요괴팩, 빙고팩 등)은 패키지 3번째 행부터 배치한다.
+    const isPack=e=>e.cat==='패키지'&&/팩\d*$/.test((e.name||'').trim());
+    // 이벤트 패키지: '…패키지2종'은 1번째 행, '아이스크림 팩'은 3번째 행에 고정한다.
+    const pinOf=e=>{if(e.cat!=='이벤트 패키지')return -1;const n=(e.name||'').trim();return /패키지2종\d*$/.test(n)?0:/^아이스크림 팩\d*$/.test(n)?2:-1};
+    const pinned=catEvents.filter(e=>pinOf(e)>=0);
+    pinned.forEach(e=>{
+      const k=pinOf(e),ee=status(e)==='invalid'?parse(e.start):parse(e.end);
+      while(lanes.length<=k)lanes.push({end:new Date(0),items:[]});
+      lanes[k].items.push(e);
+      if(ee>lanes[k].end)lanes[k].end=ee;
+    });
+    const freeIn=(k,es,ee)=>pinned.length?lanes[k].items.every(x=>es>(status(x)==='invalid'?parse(x.start):parse(x.end))||ee<parse(x.start)):es>lanes[k].end;
     const putLane=(e,from)=>{
       const es=parse(e.start), ee=status(e)==='invalid'?es:parse(e.end);
       let laneIndex=-1;
-      for(let k=from;k<lanes.length;k++){if(es>lanes[k].end){laneIndex=k;break}}
+      for(let k=from;k<lanes.length;k++){if(freeIn(k,es,ee)){laneIndex=k;break}}
       if(laneIndex<0){laneIndex=lanes.length;lanes.push({end:ee,items:[]});}
       lanes[laneIndex].items.push(e);
       if(ee>lanes[laneIndex].end)lanes[laneIndex].end=ee;
     };
-    catEvents.filter(e=>!isPack(e)).forEach(e=>putLane(e,0));
+    catEvents.filter(e=>!isPack(e)&&pinOf(e)<0).forEach(e=>putLane(e,0));
     const packFrom=Math.min(2,lanes.length);
     catEvents.filter(isPack).forEach(e=>putLane(e,packFrom));
 
