@@ -180,7 +180,7 @@ const fmt=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${Str
 const diff=(a,b)=>Math.round((parse(b)-parse(a))/86400000);
 const status=e=>{if(parse(e.end)<parse(e.start))return'invalid';if(TODAY<parse(e.start))return'upcoming';if(TODAY>parse(e.end))return'ended';return'live'};
 let currentMonth='2026-07', currentView='timeline';
-const months=(()=>{const out=[];for(let m=1;m<=12;m++)out.push(`2026-${String(m).padStart(2,'0')}`);return out})();
+const months=(()=>{const out=[];for(const y of [2026,2027])for(let m=1;m<=12;m++)out.push(`${y}-${String(m).padStart(2,'0')}`);return out})();
 monthSelect.innerHTML=months.map(m=>`<option value="${m}">${m.replace('-','년 ')}월</option>`).join('');
 monthSelect.value=currentMonth;
 legend.innerHTML=Object.entries(catMap).map(([k,v])=>`<div class="chip" data-cat="${k}"><span class="dot" style="background:${v.color}"></span>${k}</div>`).join('')+STAGE_NOTE;
@@ -190,7 +190,7 @@ function renderStats(){const visible=getFiltered(),live=events.filter(e=>status(
 function renderTimeline(){
   const finite=events.filter(e=>e.end<'2099'&&status(e)!=='invalid');
   const start=new Date('2026-07-20');
-  const end=new Date('2026-12-31');
+  const end=new Date('2027-12-31');
   const days=Math.round((end-start)/86400000)+1;
   timeline.style.setProperty('--days',days);
   timeline.style.minWidth=`${220+days*38}px`;
